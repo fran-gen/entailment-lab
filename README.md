@@ -1,14 +1,15 @@
 # Entailment Lab
 
-A local-first framework for evaluating LLMs on semantic relations such as entailment, contradiction, and neutrality.
+A local-first framework for evaluating open and closed LLMs on semantic relations such as entailment, contradiction, and neutrality.
 
 ## Why Entailment Lab
 
-Natural Language Inference (NLI) is a well-established task, but practical tooling for **systematic local-model evaluation** is still fragmented.
+Natural Language Inference (NLI) is a well-established task, but practical tooling for **systematic model evaluation** is still fragmented.
 
 Entailment Lab focuses on engineering usability:
 
 - local-first model evaluation (`Ollama`, `llama.cpp`, custom adapters)
+- a common evaluation interface for local models and hosted model APIs
 - reproducible runs across datasets, prompts, and decoding settings
 - comparable outputs and metrics across models
 - extensibility for custom semantic stress tests (negation, quantifiers, temporal reasoning, etc.)
@@ -24,7 +25,52 @@ Given a `(premise, hypothesis)` pair, the model predicts one label:
 - `contradiction`
 - `neutral`
 
-## Core Features (MVP)
+## Architecture
+
+The target architecture uses a common dataset format and evaluation workflow so that different models can be compared on the same examples and prompts.
+
+```mermaid
+flowchart TD
+    sources["Source datasets: SNLI, phenomenon-labeled datasets, custom pairs"]
+    prepare["Dataset preparation: convert source fields and select subsets"]
+    jsonl["Internal JSONL: id, premise, hypothesis, label, metadata"]
+    loader["Typed JSONL loader: validate records and create examples"]
+    settings["Run settings: model, prompt, decoding options"]
+    runner["Evaluation runner, invoked through the CLI"]
+    prompt["Prompt template"]
+    adapter["Model adapter interface"]
+    local["Local models: Ollama, llama.cpp"]
+    hosted["Hosted APIs: open or closed models"]
+    parser["Output parser: supported label or invalid output"]
+    predictions["Saved predictions: ID, gold label, prediction, raw output, metadata"]
+    metrics["Metrics: accuracy, macro-F1, per-label scores, confusion, invalid rate"]
+    reports["Reports and error analysis: overall and by semantic phenomenon"]
+
+    sources --> prepare --> jsonl --> loader --> runner
+    settings --> runner
+    runner -->|"Premise and hypothesis only"| prompt
+    prompt --> adapter
+    adapter --> local
+    adapter --> hosted
+    local -->|"Raw response"| parser
+    hosted -->|"Raw response"| parser
+    parser --> predictions
+    runner -->|"IDs, reference labels, metadata"| predictions
+    predictions --> metrics --> reports
+```
+
+Dataset preparation converts each source into our internal format; the loader validates that format without knowing which dataset it came from. Only the premise and hypothesis enter the model prompt. Reference labels and dataset metadata remain available for scoring and analysis.
+
+Semantic properties such as negation, quantification, or lexical entailment belong in `metadata` when supported by trustworthy dataset annotations. This lets reports compare models by the type of reasoning involved, rather than only by an overall score. SNLI does not provide those phenomenon labels; its 100-example smoke subset checks that the pipeline works.
+
+**Current status:** SNLI download and smoke-set export utilities, the exploration notebook, and the Python package scaffold exist. The typed JSONL loader is the next feature. The runner, prompts, model adapters, parser, metrics, and reports in the diagram are planned. The first complete run will use a dummy adapter before integrating real models.
+
+Implementation specifications:
+
+- [JSONL dataset loader](docs/specs/jsonl-dataset-loader.md)
+- [Minimal evaluation pipeline](docs/specs/minimal-evaluation-pipeline.md)
+
+## Core Features (Planned MVP)
 
 - JSONL dataset support for immediate custom benchmarking
 - local model adapters (starting with Ollama)
@@ -52,6 +98,10 @@ Given a `(premise, hypothesis)` pair, the model predicts one label:
 entailment-lab/
 ├── README.md
 ├── pyproject.toml
+├── docs/
+│   └── specs/
+│       ├── jsonl-dataset-loader.md
+│       └── minimal-evaluation-pipeline.md
 ├── configs/
 │   ├── models.yaml
 │   ├── datasets.yaml
@@ -136,11 +186,11 @@ After that, select `Python (entailment-lab)` as the notebook kernel.
 
 Immediate next steps:
 
-1. scaffold the Python package (`src/entailment_lab`)
-2. add JSONL dataset loader
-3. add Ollama adapter
-4. implement strict label parser and baseline metrics
-5. wire a minimal CLI command: `evaluate`
+1. implement the typed JSONL dataset loader with validation and fixture-based tests
+2. verify the loader against the 100-example smoke dataset
+3. add strict label parsing, baseline metrics, and a dummy model adapter
+4. connect these components with a runner and minimal `evaluate` CLI
+5. integrate real model adapters, starting with Ollama
 
 ## License
 
