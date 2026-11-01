@@ -18,7 +18,8 @@ planned feature exists. The README includes a target layout and planned commands
 - Inspect relevant files and `git status` before editing. Preserve existing work.
 - Keep changes focused; avoid unrelated refactors, notebook execution, or data
   regeneration.
-- Local `specs/` documents may provide context, but must remain local and ignored.
+- Keep feature specifications in `docs/specs/`, version them alongside the code,
+  and update them when requirements or behavior change.
 - Before finishing, state what changed, what was verified, and any remaining
   issue. Distinguish checks actually run from suggested commands.
 
@@ -134,8 +135,8 @@ planned feature exists. The README includes a target layout and planned commands
 
 ## Data, Credentials, and Git
 
-- Keep `.env`, tokens, downloaded `data/`, generated `results/`, `.pixi/`, and local
-  `specs/` out of commits. Never print credentials or include them in fixtures.
+- Keep `.env`, tokens, downloaded `data/`, generated `results/`, and `.pixi/` out
+  of commits. Never print credentials or include them in fixtures.
 - Keep reusable fixtures under `tests/fixtures/`, outside ignored `data/`.
 - Preserve upstream dataset attribution, license notices, and provenance when
   preparing subsets. Code licensing and dataset licensing are separate concerns.
@@ -144,6 +145,6 @@ planned feature exists. The README includes a target layout and planned commands
 - Do not stage, commit, push, amend, or change branches unless requested. If asked
   for commands to copy, provide commands without executing them.
 - Stage explicit paths and inspect staged changes. Respect user-supplied branch
-  names and commit-message wording. Never force-add local specs or secrets.
+  names and commit-message wording. Never force-add private notes or secrets.
 - Never discard unrelated work or rewrite shared history without an explicit
   request. Use non-interactive Git commands.
