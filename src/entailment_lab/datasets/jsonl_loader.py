@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import cast
+from typing import Never, cast
 
 from .schema import VALID_LABELS, EntailmentExample, Label
 
@@ -12,6 +12,10 @@ _ALLOWED_FIELDS = frozenset((*_REQUIRED_FIELDS, "metadata"))
 
 class DatasetValidationError(ValueError):
     """A dataset record or dataset-level constraint is invalid."""
+
+
+def _reject_non_json_constant(token: str) -> Never:
+    raise ValueError(f"{token} is not a valid JSON constant")
 
 
 def _validate_record(record: object, location: str) -> EntailmentExample:
@@ -68,10 +72,10 @@ def load_jsonl_dataset(path: Path) -> list[EntailmentExample]:
 
             location = f"{path}:{line_number}"
             try:
-                record = json.loads(line)
-            except json.JSONDecodeError as error:
+                record = json.loads(line, parse_constant=_reject_non_json_constant)
+            except ValueError as error:
                 raise DatasetValidationError(
-                    f"{location}: invalid JSON: {error.msg}"
+                    f"{location}: invalid JSON: {error}"
                 ) from error
 
             example = _validate_record(record, location)

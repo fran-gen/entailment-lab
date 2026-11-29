@@ -97,6 +97,7 @@ provided. Supplied `metadata: null` is invalid.
 1. Read the supplied path as UTF-8 with a context manager, one line at a time.
 2. Skip blank and whitespace-only lines, retaining physical line numbering.
 3. Decode each remaining line and verify it is an object before accessing fields.
+   Reject bare `NaN`, `Infinity`, and `-Infinity` anywhere in a record.
 4. Validate the input contract without coercing values or normalizing labels.
 5. Reject unknown top-level fields to catch schema mistakes. Arbitrary keys are
    permitted inside `metadata`.
@@ -156,6 +157,7 @@ Use `tmp_path` for malformed files and edge cases. Cover:
 - Unsupported labels, including `-`, uppercase labels, and padded labels.
 - Metadata supplied as `null`, a list, or a scalar.
 - Non-object JSON values and malformed JSON after an otherwise valid record.
+- Non-JSON numeric constants inside metadata.
 - Duplicate IDs and unknown top-level fields.
 - Blank lines between records, errors after blank lines with correct line numbers,
   empty and whitespace-only files, and a final record without a newline.

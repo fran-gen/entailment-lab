@@ -157,6 +157,23 @@ def test_reject_malformed_json_after_valid_record(
     assert isinstance(caught.value.__cause__, json.JSONDecodeError)
 
 
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
+def test_reject_non_json_constants_in_metadata(
+    tmp_path: Path, valid_record: dict[str, object], token: str
+) -> None:
+    path = tmp_path / "invalid.jsonl"
+    invalid_record = json.dumps(
+        {**valid_record, "id": "example_002", "metadata": {"score": float(token)}},
+        allow_nan=True,
+    )
+    path.write_text(f"{json.dumps(valid_record)}\n\n{invalid_record}\n", encoding="utf-8")
+
+    with pytest.raises(DatasetValidationError, match=rf"invalid JSON.*{token}") as caught:
+        load_jsonl_dataset(path)
+
+    assert f"{path}:3:" in str(caught.value)
+
+
 def test_reject_duplicate_ids(
     tmp_path: Path, valid_record: dict[str, object]
 ) -> None:

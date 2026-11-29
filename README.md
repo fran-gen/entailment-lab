@@ -149,17 +149,10 @@ entailment-lab/
 
 ## Example Internal Data Format
 
+Each line of a JSONL file must contain one complete JSON object.
+
 ```json
-{
-  "id": "example_001",
-  "premise": "John is slicing vegetables in the kitchen.",
-  "hypothesis": "John is slicing vegetables.",
-  "label": "entailment",
-  "metadata": {
-    "source": "custom",
-    "phenomenon": "subsentence"
-  }
-}
+{"id": "example_001", "premise": "John is slicing vegetables in the kitchen.", "hypothesis": "John is slicing vegetables.", "label": "entailment", "metadata": {"source": "custom", "phenomenon": "subsentence"}}
 ```
 
 ## Load a Dataset
