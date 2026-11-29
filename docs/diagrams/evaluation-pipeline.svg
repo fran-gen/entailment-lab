@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1010" viewBox="0 0 1000 1010" role="img" aria-labelledby="title description">
+  <title id="title">From SNLI to semantic scores</title>
+  <desc id="description">Read left to right across preparation and loading. Raw SNLI feeds the exporter, which writes a 100-example JSONL file. The loader reads that file and returns typed Python objects. The planned runner sends only premise and hypothesis to local or hosted models. The parser returns predictions, which are combined with gold labels and metadata for metrics and semantic analysis. Solid green boxes are implemented; dashed amber boxes are planned.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#49635d"/>
+    </marker>
+    <marker id="reference-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 4.5 L0 9 Z" fill="#986320"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Helvetica, sans-serif; fill: #203b35; }
+      .title { font-size: 31px; font-weight: 700; }
+      .subtitle { font-size: 17px; fill: #536a64; }
+      .section { font-size: 13px; font-weight: 700; letter-spacing: 1.8px; fill: #536a64; }
+      .ready { fill: #edf7f2; stroke: #43836c; stroke-width: 1.7; }
+      .planned { fill: #fff7e9; stroke: #b08343; stroke-width: 1.7; stroke-dasharray: 7 5; }
+      .kind { font-size: 12px; letter-spacing: 1.2px; font-weight: 700; fill: #41675a; }
+      .future-kind { font-size: 12px; letter-spacing: 1.2px; font-weight: 700; fill: #8b602b; }
+      .name { font-size: 22px; font-weight: 650; }
+      .detail { font-size: 16px; fill: #465f56; }
+      .edge { fill: none; stroke: #49635d; stroke-width: 2; marker-end: url(#arrow); }
+      .reference { fill: none; stroke: #986320; stroke-width: 2; marker-end: url(#reference-arrow); }
+      .edge-label { font-size: 15px; fill: #49635d; }
+      .reference-label { font-size: 15px; fill: #8b602b; }
+    </style>
+  </defs>
+
+  <rect width="1000" height="1010" rx="18" fill="#fafcfb"/>
+  <text x="38" y="49" class="title">From SNLI to semantic scores</text>
+  <text x="38" y="79" class="subtitle">Stored examples become validated inputs for comparable model evaluations.</text>
+  <rect x="38" y="99" width="18" height="14" rx="3" class="ready"/>
+  <text x="65" y="111" class="edge-label">Implemented</text>
+  <rect x="215" y="99" width="18" height="14" rx="3" class="planned"/>
+  <text x="242" y="111" class="edge-label">Planned</text>
+  <text x="385" y="111" class="edge-label">Arrows = data passed to the next stage</text>
+
+  <text x="38" y="147" class="section">01 / PREPARE THE DATA</text>
+
+  <rect x="38" y="162" width="280" height="124" rx="12" class="ready"/>
+  <text x="58" y="187" class="kind">SOURCE FILE</text>
+  <text x="58" y="219" class="name">Raw SNLI</text>
+  <text x="58" y="246" class="detail">Sentence pairs + gold labels</text>
+  <text x="58" y="269" class="detail">Original training split</text>
+
+  <path d="M318 224 H357" class="edge"/>
+
+  <rect x="360" y="162" width="280" height="124" rx="12" class="ready"/>
+  <text x="380" y="187" class="kind">PYTHON CODE</text>
+  <text x="380" y="219" class="name">Smoke-set exporter</text>
+  <text x="380" y="246" class="detail">Select 100 examples</text>
+  <text x="380" y="269" class="detail">Convert to a common schema</text>
+
+  <path d="M640 224 H679" class="edge"/>
+
+  <rect x="682" y="162" width="280" height="124" rx="12" class="ready"/>
+  <text x="702" y="187" class="kind">GENERATED FILE</text>
+  <text x="702" y="219" class="name">100-example JSONL</text>
+  <text x="702" y="246" class="detail">One example per line</text>
+  <text x="702" y="269" class="detail">Label counts: 34 / 33 / 33</text>
+
+  <path d="M822 286 V330 H178 V399" class="edge"/>
+  <text x="400" y="319" class="edge-label">The loader reads the generated file</text>
+
+  <text x="360" y="385" class="section">02 / VALIDATE AND LOAD</text>
+
+  <rect x="38" y="402" width="280" height="124" rx="12" class="ready"/>
+  <text x="58" y="427" class="kind">PYTHON CODE</text>
+  <text x="58" y="459" class="name">Typed JSONL loader</text>
+  <text x="58" y="486" class="detail">Validate every record</text>
+  <text x="58" y="509" class="detail">Any internal-format dataset</text>
+
+  <path d="M318 464 H357" class="edge"/>
+
+  <rect x="360" y="402" width="280" height="124" rx="12" class="ready"/>
+  <text x="380" y="427" class="kind">IN-MEMORY DATA</text>
+  <text x="380" y="459" class="name">Typed examples</text>
+  <text x="380" y="486" class="detail">list[EntailmentExample]</text>
+  <text x="380" y="509" class="detail">Text, reference label, metadata</text>
+
+  <path d="M640 464 H679" class="edge"/>
+
+  <rect x="682" y="402" width="280" height="124" rx="12" class="planned"/>
+  <text x="702" y="427" class="future-kind">PLANNED CODE</text>
+  <text x="702" y="459" class="name">Evaluation runner</text>
+  <text x="702" y="486" class="detail">Select model and run settings</text>
+  <text x="702" y="509" class="detail">Build the task prompt</text>
+
+  <path d="M500 526 V574 H178 V647" class="reference"/>
+  <text x="200" y="562" class="reference-label">Gold labels + IDs + metadata</text>
+  <path d="M822 526 V647" class="edge"/>
+  <text x="837" y="570" class="edge-label">Premise +</text>
+  <text x="837" y="592" class="edge-label">hypothesis only</text>
+
+  <text x="360" y="633" class="section">03 / EVALUATE AND SCORE</text>
+
+  <rect x="682" y="650" width="280" height="140" rx="12" class="planned"/>
+  <text x="702" y="675" class="future-kind">PLANNED CODE</text>
+  <text x="702" y="707" class="name">Model adapters</text>
+  <text x="702" y="734" class="detail">Local models or hosted APIs</text>
+  <text x="702" y="757" class="detail">Open and closed LLMs</text>
+
+  <path d="M682 720 H643" class="edge"/>
+
+  <rect x="360" y="650" width="280" height="140" rx="12" class="planned"/>
+  <text x="380" y="675" class="future-kind">PLANNED CODE</text>
+  <text x="380" y="707" class="name">Output parser</text>
+  <text x="380" y="734" class="detail">Read the raw model response</text>
+  <text x="380" y="757" class="detail">Valid label or invalid output</text>
+
+  <path d="M360 720 H321" class="edge"/>
+
+  <rect x="38" y="650" width="280" height="140" rx="12" class="planned"/>
+  <text x="58" y="675" class="future-kind">PLANNED SAVED DATA</text>
+  <text x="58" y="707" class="name">Prediction records</text>
+  <text x="58" y="734" class="detail">Predicted and reference labels</text>
+  <text x="58" y="757" class="detail">Raw output + validity + metadata</text>
+
+  <path d="M178 790 V847" class="edge"/>
+  <text x="196" y="823" class="edge-label">Compare model answers with reference labels</text>
+
+  <rect x="38" y="850" width="924" height="108" rx="12" class="planned"/>
+  <text x="58" y="875" class="future-kind">PLANNED METRICS AND REPORTS</text>
+  <text x="58" y="907" class="name">Overall scores and semantic error analysis</text>
+  <text x="58" y="935" class="detail">Accuracy, macro-F1, confusion, invalid rate; semantic slices when reliable annotations exist</text>
+
+  <text x="38" y="987" class="edge-label">Smoke data checks pipeline behavior. Future annotated datasets support reasoning-specific comparisons.</text>
+</svg>
