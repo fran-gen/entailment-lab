@@ -1,0 +1,3 @@
+{"id": "fixture_entailment", "premise": "  A dog runs near a caf\u00e9.  ", "hypothesis": "An animal runs.", "label": "entailment", "metadata": {"source": "synthetic", "phenomenon": "lexical_entailment", "details": {"checked": true, "notes": ["caf\u00e9", null, 2]}}}
+{"id": "fixture_contradiction", "premise": "A dog is sleeping.", "hypothesis": "No dog is sleeping.", "label": "contradiction"}
+{"id": "fixture_neutral", "premise": "A dog runs.", "hypothesis": "The dog is brown.", "label": "neutral"}

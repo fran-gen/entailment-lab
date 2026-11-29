@@ -30,8 +30,7 @@ planned feature exists. The README includes a target layout and planned commands
 - The intended development interpreter is Python 3.14. Check the actual version
   with `pixi run python --version`.
 - Keep the interpreter constraint in `pixi.toml` compatible with `requires-python`
-  in `pyproject.toml`. At the time this guide was added, `pyproject.toml` still
-  declares `>=3.11,<3.13`; resolve that mismatch when working on packaging.
+  in `pyproject.toml`. Both currently target `>=3.14,<3.15`.
 - `pyproject.toml` defines package metadata, Hatchling build configuration, and
   runtime dependencies. `pixi.toml` defines the development environment and tasks.
   Pixi's `[pypi-dependencies]` section belongs in `pixi.toml`.
@@ -112,8 +111,8 @@ planned feature exists. The README includes a target layout and planned commands
   documented edge-case policies. Check useful error context.
 - Test behavior and public contracts rather than private implementation details.
   Mock external model services at their boundary when adapters are added.
-- Pytest is configured in `pyproject.toml`, but is not yet a declared Pixi
-  dependency. Add it through Pixi when introducing tests.
+- Pytest is configured in `pyproject.toml` and declared as a Pixi development
+  dependency. Keep test tools out of the package's runtime dependencies.
 - Run focused tests during development, then the available suite for the change:
 
   ```bash

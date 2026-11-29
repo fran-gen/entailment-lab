@@ -17,7 +17,7 @@ Entailment Lab focuses on engineering usability:
 ## Scope and Positioning
 
 Entailment Lab does **not** claim to introduce a new task.
-It packages NLI-style evaluation into a practical workflow for developers and applied ML teams who need reliable semantic benchmarking for local LLMs.
+It packages NLI-style evaluation into a practical workflow for developers and applied ML teams who need comparable semantic evaluations of local and hosted LLMs.
 
 Given a `(premise, hypothesis)` pair, the model predicts one label:
 
@@ -29,50 +29,69 @@ Given a `(premise, hypothesis)` pair, the model predicts one label:
 
 The target architecture uses a common dataset format and evaluation workflow so that different models can be compared on the same examples and prompts.
 
-```mermaid
-flowchart TD
-    sources["Source datasets: SNLI, phenomenon-labeled datasets, custom pairs"]
-    prepare["Dataset preparation: convert source fields and select subsets"]
-    jsonl["Internal JSONL: id, premise, hypothesis, label, metadata"]
-    loader["Typed JSONL loader: validate records and create examples"]
-    settings["Run settings: model, prompt, decoding options"]
-    runner["Evaluation runner, invoked through the CLI"]
-    prompt["Prompt template"]
-    adapter["Model adapter interface"]
-    local["Local models: Ollama, llama.cpp"]
-    hosted["Hosted APIs: open or closed models"]
-    parser["Output parser: supported label or invalid output"]
-    predictions["Saved predictions: ID, gold label, prediction, raw output, metadata"]
-    metrics["Metrics: accuracy, macro-F1, per-label scores, confusion, invalid rate"]
-    reports["Reports and error analysis: overall and by semantic phenomenon"]
+![SNLI data flows through an exporter, a JSONL file, and the typed loader into Python objects. The planned evaluator sends sentence pairs to models and combines predictions with reference labels for scoring.](docs/diagrams/evaluation-pipeline.svg)
 
-    sources --> prepare --> jsonl --> loader --> runner
-    settings --> runner
-    runner -->|"Premise and hypothesis only"| prompt
-    prompt --> adapter
-    adapter --> local
-    adapter --> hosted
-    local -->|"Raw response"| parser
-    hosted -->|"Raw response"| parser
-    parser --> predictions
-    runner -->|"IDs, reference labels, metadata"| predictions
-    predictions --> metrics --> reports
-```
+Each arrow means **the output of one stage becomes input to the next**. Boxes are labeled as files, code, or in-memory data. Solid green borders mark implemented components; dashed amber borders mark planned components. The diagram describes data flow: these steps are currently invoked separately, and there is no complete evaluation command yet.
+
+The diagram is an SVG image so it displays in standard Markdown previews without a Mermaid renderer. Open [the full-size diagram](docs/diagrams/evaluation-pipeline.svg) to inspect it more closely.
 
 Dataset preparation converts each source into our internal format; the loader validates that format without knowing which dataset it came from. Only the premise and hypothesis enter the model prompt. Reference labels and dataset metadata remain available for scoring and analysis.
 
 Semantic properties such as negation, quantification, or lexical entailment belong in `metadata` when supported by trustworthy dataset annotations. This lets reports compare models by the type of reasoning involved, rather than only by an overall score. SNLI does not provide those phenomenon labels; its 100-example smoke subset checks that the pipeline works.
 
-**Current status:** SNLI download and smoke-set export utilities, the exploration notebook, and the Python package scaffold exist. The typed JSONL loader is the next feature. The runner, prompts, model adapters, parser, metrics, and reports in the diagram are planned. The first complete run will use a dummy adapter before integrating real models.
+**Current status:** SNLI download and smoke-set export utilities, the exploration notebook, the Python package scaffold, and the typed JSONL loader with validation and fixture-based tests exist. The runner, prompts, model adapters, parser, metrics, and reports in the diagram are planned. The first complete run will use a dummy adapter before integrating real models.
 
 Implementation specifications:
 
 - [JSONL dataset loader](docs/specs/jsonl-dataset-loader.md)
 - [Minimal evaluation pipeline](docs/specs/minimal-evaluation-pipeline.md)
 
+## SNLI Example Flow
+
+The current concrete path is:
+
+```text
+Raw SNLI -> smoke-set exporter -> 100-example JSONL -> loader -> evaluator (planned)
+```
+
+| Stage | What it is | What happens |
+| --- | --- | --- |
+| Raw SNLI | Source file: `data/raw/snli/snli_1.0_train.jsonl` | Supplies the original sentence pairs, reference labels, and source metadata. |
+| Smoke-set exporter | Preparation code: [`utils/export_snli_smoke_test.py`](utils/export_snli_smoke_test.py) | Selects 100 examples deterministically and converts the source fields into our internal format. |
+| 100-example JSONL | Generated file: `data/custom/snli_smoke_test.jsonl` | Stores one example per line, with 34 entailment, 33 contradiction, and 33 neutral examples. |
+| Loader | Application code: [`load_jsonl_dataset`](src/entailment_lab/datasets/jsonl_loader.py) | Reads and validates every record, then returns a list of `EntailmentExample` Python objects. |
+| Evaluator | Planned application code | Sends each premise and hypothesis to a model, parses its prediction, and compares it with the reference label. |
+
+For example, the arrow from **JSONL to loader** means that the loader reads a file. The arrow from **loader to evaluator** means that the evaluator receives Python objects in memory, not another generated file.
+
+The exporter translates SNLI fields as follows:
+
+| SNLI field | Internal field |
+| --- | --- |
+| `sentence1` | `premise` |
+| `sentence2` | `hypothesis` |
+| `gold_label` | `label` |
+| `pairID` | `metadata.source_pair_id` |
+| `captionID` | `metadata.caption_id` |
+
+It also assigns a new `id` to each smoke example and retains source information in `metadata`. The reference label is the expected answer for scoring; it is never part of the model input.
+
+**The 100-example limit belongs to the exporter, not the loader.** The loader reads all records in whichever internal-format file it receives and holds the resulting list in memory. A full SNLI split could use the same loader after conversion, provided it fits in memory. Raw SNLI cannot be passed directly to this loader because its field names differ.
+
+SNLI is our first source dataset. Other datasets will have their own preparation step and reuse the same loader and evaluation pipeline. Phenomenon-level comparisons will require trustworthy semantic annotations; the SNLI smoke set is for checking the software, not ranking models.
+
+To generate the smoke files from the repository root:
+
+```bash
+pixi run download-snli
+pixi run python utils/export_snli_smoke_test.py
+```
+
+The exporter writes both `data/custom/snli_smoke_test.jsonl` and the Hugging Face upload copy at `data/hf/snli-smoke-test/train.jsonl`. It does not upload anything. Generated datasets stay under the Git-ignored `data/` directory.
+
 ## Core Features (Planned MVP)
 
-- JSONL dataset support for immediate custom benchmarking
+- typed JSONL dataset loading and validation (implemented)
 - local model adapters (starting with Ollama)
 - strict prompt templates for deterministic classification
 - robust output parsing with invalid-output tracking
@@ -86,7 +105,7 @@ Implementation specifications:
 
 ## Planned Extensions
 
-- Support for  SNLI dataset
+- preparation and evaluation of larger dataset subsets beyond the SNLI smoke set
 - Prompt suite comparisons (zero-shot / few-shot / strict JSON)
 - robustness slices (negation, lexical overlap traps, quantifiers)
 - report generation (Markdown + plots)
@@ -99,6 +118,8 @@ entailment-lab/
 ├── README.md
 ├── pyproject.toml
 ├── docs/
+│   ├── diagrams/
+│   │   └── evaluation-pipeline.svg
 │   └── specs/
 │       ├── jsonl-dataset-loader.md
 │       └── minimal-evaluation-pipeline.md
@@ -139,6 +160,28 @@ entailment-lab/
     "phenomenon": "subsentence"
   }
 }
+```
+
+## Load a Dataset
+
+The loader accepts files in the internal JSONL format above and returns validated `EntailmentExample` objects in source order:
+
+```python
+from pathlib import Path
+
+from entailment_lab.datasets import load_jsonl_dataset
+
+examples = load_jsonl_dataset(Path("data/custom/snli_smoke_test.jsonl"))
+print(len(examples))
+print(examples[0].premise)
+```
+
+The example uses the locally generated smoke dataset. Raw SNLI files need conversion to the internal format first. Invalid records raise `DatasetValidationError` with the path, line number, and reason. Blank lines are skipped; empty datasets, duplicate IDs, and unknown top-level fields are rejected. See the [loader specification](docs/specs/jsonl-dataset-loader.md) for the complete contract.
+
+Run the automated tests, which use small synthetic fixtures and do not require downloaded datasets:
+
+```bash
+pixi run python -m pytest tests/
 ```
 
 ## Example CLI (Planned)
@@ -186,11 +229,9 @@ After that, select `Python (entailment-lab)` as the notebook kernel.
 
 Immediate next steps:
 
-1. implement the typed JSONL dataset loader with validation and fixture-based tests
-2. verify the loader against the 100-example smoke dataset
-3. add strict label parsing, baseline metrics, and a dummy model adapter
-4. connect these components with a runner and minimal `evaluate` CLI
-5. integrate real model adapters, starting with Ollama
+1. add strict label parsing, baseline metrics, and a dummy model adapter
+2. connect these components with a runner and minimal `evaluate` CLI
+3. integrate real model adapters, starting with Ollama
 
 ## License
 

@@ -20,6 +20,7 @@ ipykernel = ">=6.0.0"
 matplotlib = ">=3.8.0"
 seaborn = ">=0.13.0"
 huggingface_hub = ">=1.24.0,<2"
+pytest = ">=9.2.0,<10"
 
 [pypi-dependencies]
 entailment-lab = { path = ".", editable = true }
