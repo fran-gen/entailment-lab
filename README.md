@@ -8,7 +8,7 @@ Natural Language Inference (NLI) is a well-established task, but practical tooli
 
 Entailment Lab focuses on engineering usability:
 
-- local-first model evaluation (`Ollama`, `llama.cpp`, custom adapters)
+- local-first evaluation with model servers or direct inference on the same machine
 - a common evaluation interface for local models and hosted model APIs
 - reproducible runs across datasets, prompts, and decoding settings
 - comparable outputs and metrics across models
@@ -29,7 +29,7 @@ Given a `(premise, hypothesis)` pair, the model predicts one label:
 
 The target architecture uses a common dataset format and evaluation workflow so that different models can be compared on the same examples and prompts.
 
-![SNLI data flows through an exporter, a JSONL file, and the typed loader into Python objects. The planned evaluator sends sentence pairs to models and combines predictions with reference labels for scoring.](docs/diagrams/evaluation-pipeline.svg)
+![SNLI examples pass through the exporter and loader. The planned runner sends sentence pairs to a dummy, LiteLLM, or direct adapter. Structured or text validation produces predictions that rejoin reference labels for scoring.](docs/diagrams/evaluation-pipeline.svg)
 
 Each arrow means **the output of one stage becomes input to the next**. Boxes are labeled as files, code, or in-memory data. Solid green borders mark implemented components; dashed amber borders mark planned components. The diagram describes data flow: these steps are currently invoked separately, and there is no complete evaluation command yet.
 
@@ -39,11 +39,29 @@ Dataset preparation converts each source into our internal format; the loader va
 
 Semantic properties such as negation, quantification, or lexical entailment belong in `metadata` when supported by trustworthy dataset annotations. This lets reports compare models by the type of reasoning involved, rather than only by an overall score. SNLI does not provide those phenomenon labels; its 100-example smoke subset checks that the pipeline works.
 
-**Current status:** SNLI download and smoke-set export utilities, the exploration notebook, the Python package scaffold, and the typed JSONL loader with validation and fixture-based tests exist. The runner, prompts, model adapters, parser, metrics, and reports in the diagram are planned. The first complete run will use a dummy adapter before integrating real models.
+**Implemented:** SNLI download and smoke-set export, the exploration notebook, package scaffold, and typed JSONL loader with fixture-based tests. Everything from the evaluation runner onward is planned.
 
-Implementation specifications:
+### Model Inference and Prediction Validation (Planned)
+
+The runner will build a versioned prompt and select **one adapter per run**. All adapters return the original response for the same validation and scoring code.
+
+| Route | Intended use |
+| --- | --- |
+| Dummy | Exercise the entire pipeline offline with predictable responses. No credentials or model downloads. |
+| LiteLLM Python SDK | Use one interface for hosted providers such as OpenAI, Anthropic, and Gemini, and compatible local servers such as Ollama, LM Studio, llama.cpp, and vLLM. Verify each model and endpoint before claiming support. |
+| Direct local inference | Run MLX-LM or Hugging Face Transformers in Python without a server. MLX models served through LM Studio use the API route instead. |
+
+Select one output mode before the run:
+
+- **Structured:** Request a JSON object such as `{"label":"neutral"}` using a supported schema constraint. Pydantic checks the response against the same three labels as the dataset. A valid label can still be wrong.
+- **Text:** Ask for one label. Accept minor formatting differences and a short list of explicit phrases. For example, `Neutral.` and `I think this is a contradiction.` count as answers. `entailment or neutral` and `not neutral` are invalid.
+
+Keep the raw response, parsed label, and status. Invalid answers count against accuracy. Report request failures separately. Never silently change models or output modes, or ask a model to fix an answer. Compare runs using matching prompts and output constraints.
+
+See the implementation specifications:
 
 - [JSONL dataset loader](docs/specs/jsonl-dataset-loader.md)
+- [Model inference and prediction validation](docs/specs/model-inference-and-prediction-validation.md)
 - [Minimal evaluation pipeline](docs/specs/minimal-evaluation-pipeline.md)
 
 ## SNLI Example Flow
@@ -89,22 +107,14 @@ pixi run python utils/export_snli_smoke_test.py
 
 The exporter writes both `data/custom/snli_smoke_test.jsonl` and the Hugging Face upload copy at `data/hf/snli-smoke-test/train.jsonl`. It does not upload anything. Generated datasets stay under the Git-ignored `data/` directory.
 
-## Core Features (Planned MVP)
+## First Offline Milestone (Planned)
 
-- typed JSONL dataset loading and validation (implemented)
-- local model adapters (starting with Ollama)
-- strict prompt templates for deterministic classification
-- robust output parsing with invalid-output tracking
-- essential metrics:
-  - accuracy
-  - macro-F1
-  - per-label precision/recall/F1
-  - confusion matrix
-  - invalid output rate
-- saved per-example predictions for error analysis
+Run the existing loader, a versioned zero-shot prompt, a deterministic dummy adapter, and both validation modes through one CLI. Save one prediction per example and report accuracy, macro-F1, per-label precision/recall/F1, a confusion matrix, and invalid output rate.
 
 ## Planned Extensions
 
+- verify LiteLLM endpoints and direct adapters with the same prediction contract
+- track latency, token usage, and estimated cost when available
 - preparation and evaluation of larger dataset subsets beyond the SNLI smoke set
 - Prompt suite comparisons (zero-shot / few-shot / strict JSON)
 - robustness slices (negation, lexical overlap traps, quantifiers)
@@ -122,7 +132,8 @@ entailment-lab/
 │   │   └── evaluation-pipeline.svg
 │   └── specs/
 │       ├── jsonl-dataset-loader.md
-│       └── minimal-evaluation-pipeline.md
+│       ├── minimal-evaluation-pipeline.md
+│       └── model-inference-and-prediction-validation.md
 ├── configs/
 │   ├── models.yaml
 │   ├── datasets.yaml
@@ -180,15 +191,15 @@ pixi run python -m pytest tests/
 ## Example CLI (Planned)
 
 ```bash
-entailment-lab evaluate \
-  --model ollama:llama3.1:8b \
-  --dataset data/custom/smoke_test.jsonl \
-  --prompt strict_zero_shot \
-  --output results/predictions/llama3.1-8b-smoke.jsonl
+pixi run entailment-lab evaluate \
+  --model dummy \
+  --dataset data/custom/snli_smoke_test.jsonl \
+  --output-mode structured \
+  --output results/predictions/dummy-smoke.jsonl
 ```
 
 ```bash
-entailment-lab compare \
+pixi run entailment-lab compare \
   --results results/predictions/*.jsonl \
   --metric macro_f1
 ```
@@ -219,12 +230,6 @@ pixi run install-kernel
 ```
 
 After that, select `Python (entailment-lab)` as the notebook kernel.
-
-Immediate next steps:
-
-1. add strict label parsing, baseline metrics, and a dummy model adapter
-2. connect these components with a runner and minimal `evaluate` CLI
-3. integrate real model adapters, starting with Ollama
 
 ## License
 

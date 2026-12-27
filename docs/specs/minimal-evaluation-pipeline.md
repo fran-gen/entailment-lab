@@ -20,12 +20,12 @@ The first target dataset should be the local smoke dataset:
 
 Implement the next features in this order:
 
-1. package scaffold
-2. dataset loader
-3. strict label parser
+1. package scaffold (implemented)
+2. dataset loader (implemented)
+3. prediction validation and zero-shot prompts
 4. baseline metrics
-5. minimal evaluate CLI
-6. first model adapter
+5. dummy adapter and runner
+6. minimal evaluate CLI
 
 ## 1. Package Scaffold
 
@@ -62,87 +62,21 @@ src/
 
 ## 2. Dataset Loader
 
-### Objective
+Use the existing [JSONL loader](jsonl-dataset-loader.md) to validate the
+entire input before inference. It returns a list of `EntailmentExample`
+objects in source order. Reuse its public `Label` type for predictions.
 
-Load the internal JSONL dataset format into a typed in-memory representation.
+## 3. Prediction Validation and Prompts
 
-### Input Format
+Follow the [model inference and prediction validation spec](model-inference-and-prediction-validation.md)
+for the exact response formats, examples, statuses, and acceptance checks.
+Build a versioned zero-shot prompt using only the two sentences as example data.
+Select one output mode per run:
 
-Each row is expected to look like:
+- `structured`: validate a single-field JSON object with Pydantic and the shared `Label` type.
+- `text`: match the complete response against the documented labels and phrases.
 
-```json
-{
-  "id": "example_001",
-  "premise": "John is slicing vegetables in the kitchen.",
-  "hypothesis": "John is slicing vegetables.",
-  "label": "entailment",
-  "metadata": {
-    "source": "custom",
-    "phenomenon": "subsentence"
-  }
-}
-```
-
-### Required Behavior
-
-- Read a JSONL file from disk.
-- Validate that `id`, `premise`, `hypothesis`, and `label` are present.
-- Validate that `label` is one of:
-  - `entailment`
-  - `contradiction`
-  - `neutral`
-- Preserve `metadata` as a dictionary.
-- Raise clear errors on malformed rows.
-
-### Suggested API
-
-```python
-from pathlib import Path
-
-def load_jsonl_dataset(path: Path) -> list[EntailmentExample]:
-    ...
-```
-
-### Suggested Types
-
-```python
-from dataclasses import dataclass, field
-
-@dataclass
-class EntailmentExample:
-    id: str
-    premise: str
-    hypothesis: str
-    label: str
-    metadata: dict = field(default_factory=dict)
-```
-
-## 3. Strict Label Parser
-
-### Objective
-
-Turn model output into a valid label or an invalid prediction marker.
-
-### Required Behavior
-
-- Accept only:
-  - `entailment`
-  - `contradiction`
-  - `neutral`
-- Normalize obvious formatting noise:
-  - surrounding whitespace
-  - case differences
-- Reject all other outputs.
-- Never silently coerce unsupported labels.
-
-### Suggested API
-
-```python
-def parse_label(text: str) -> str | None:
-    ...
-```
-
-Return `None` for invalid outputs.
+Keep the raw output even when validation fails. Do not repair answers or retry classification.
 
 ## 4. Baseline Metrics
 
@@ -162,18 +96,17 @@ Compute the core metrics promised in the README.
 
 ### Requirements
 
-- Invalid predictions must be counted explicitly.
-- Do not drop invalid rows before computing metrics.
+- Count invalid answers as misses. Report request errors separately and flag incomplete runs.
 - Keep the output serializable to JSON.
 
-### Suggested API
+## 5. Dummy Adapter and Runner
 
-```python
-def compute_metrics(gold: list[str], predicted: list[str | None]) -> dict:
-    ...
-```
+The runner builds the prompt, calls one adapter per example, validates the
+response, and joins the result with the reference data for scoring. The dummy
+returns `neutral` in text mode or `{"label":"neutral"}` in structured mode.
+It requires no credentials, network access, or local model.
 
-## 5. Minimal Evaluate CLI
+## 6. Minimal Evaluate CLI
 
 ### Objective
 
@@ -182,9 +115,10 @@ Provide one CLI entry point that can evaluate a dataset with a model adapter.
 ### First Command
 
 ```bash
-entailment-lab evaluate \
+pixi run entailment-lab evaluate \
   --model dummy \
   --dataset data/custom/snli_smoke_test.jsonl \
+  --output-mode structured \
   --output results/predictions/dummy-smoke.jsonl
 ```
 
@@ -200,66 +134,23 @@ entailment-lab evaluate \
 
 - `--model`
 - `--dataset`
+- `--output-mode` (required: `structured` or `text`)
 - `--output`
 
 Do not add many flags yet.
 
-## 6. First Model Adapter
-
-### Objective
-
-Create a minimal adapter interface and a dummy implementation so the full evaluation flow can be exercised before integrating a real LLM.
-
-### Base Interface
-
-The first interface can stay simple:
-
-```python
-class BaseModelAdapter:
-    def predict(self, premise: str, hypothesis: str) -> str:
-        ...
-```
-
-### Dummy Adapter
-
-The dummy adapter may:
-
-- always return `neutral`, or
-- use a trivial heuristic
-
-The point is not quality. The point is to verify:
-
-- dataset loading
-- prediction loop
-- label parsing
-- metrics
-- output writing
-
 ## Prediction Output Format
 
-The first saved prediction file should contain one JSON object per example with fields like:
-
-```json
-{
-  "id": "snli_smoke_001",
-  "gold_label": "entailment",
-  "predicted_label": "neutral",
-  "raw_output": "neutral",
-  "is_valid": true,
-  "metadata": {
-    "source": "snli"
-  }
-}
-```
+Write one JSON object per loaded example in dataset order using the
+[prediction record contract](model-inference-and-prediction-validation.md#prediction-records-and-scoring).
 
 ## Non-Goals For This Step
 
 Do not implement these yet:
 
-- multiple prompt templates
+- prompt comparisons beyond the two output modes
 - few-shot prompting
-- Ollama integration
-- llama.cpp integration
+- real model integrations (LiteLLM and direct adapters)
 - report generation
 - dataset registry/config files
 - advanced phenomenon slicing
@@ -273,4 +164,5 @@ This spec is complete when the repo can:
 3. parse predictions safely
 4. compute baseline metrics
 5. write a prediction artifact to `results/predictions/`
-6. do all of the above from a single CLI command
+6. do all of the above from a single CLI command in either output mode, with
+   100 predictions, 33 correct, and no invalid answers or request errors
